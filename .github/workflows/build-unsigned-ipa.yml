@@ -18,8 +18,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
       CONFIGURATION: debug
       TRIPLE: arm64-apple-ios16.0
-      XTOOL_COMPILER_WORK: ${{ runner.temp }}/xtool-compiler-engine
-      DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
+      
 
     steps:
       - name: Checkout
@@ -46,6 +45,8 @@ jobs:
         run: |
           mkdir -p "$DARWIN_SDK_ROOT"
           ln -s "$DEVELOPER_DIR" "$DARWIN_SDK_ROOT/Developer"
+                  env:
+          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
 
       - name: Adapt one-shot script to the installed Xcode SDK
         shell: bash
@@ -66,6 +67,9 @@ jobs:
           bash scripts/build-xtool-mobile-ci.sh
           test -s .build/XToolMobileApp-unsigned.ipa
           unzip -t .build/XToolMobileApp-unsigned.ipa
+                  env:
+          XTOOL_COMPILER_WORK: ${{ runner.temp }}/xtool-compiler-engine
+          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
 
       - name: Upload IPA and build log
         if: always()
