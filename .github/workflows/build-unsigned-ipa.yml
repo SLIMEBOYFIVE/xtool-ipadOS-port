@@ -42,11 +42,11 @@ jobs:
 
       - name: Prepare Xcode SDK layout
         shell: bash
+        env:
+          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
         run: |
           mkdir -p "$DARWIN_SDK_ROOT"
           ln -s "$DEVELOPER_DIR" "$DARWIN_SDK_ROOT/Developer"
-                  env:
-          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
 
       - name: Adapt one-shot script to the installed Xcode SDK
         shell: bash
@@ -63,13 +63,13 @@ jobs:
 
       - name: Build and package unsigned IPA
         shell: bash
+        env:
+          XTOOL_COMPILER_WORK: ${{ runner.temp }}/xtool-compiler-engine
+          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
         run: |
           bash scripts/build-xtool-mobile-ci.sh
           test -s .build/XToolMobileApp-unsigned.ipa
           unzip -t .build/XToolMobileApp-unsigned.ipa
-                  env:
-          XTOOL_COMPILER_WORK: ${{ runner.temp }}/xtool-compiler-engine
-          DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
 
       - name: Upload IPA and build log
         if: always()
