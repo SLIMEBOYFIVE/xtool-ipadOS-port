@@ -1,0 +1,79 @@
+name: Build XTool Mobile unsigned IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    name: Build unsigned iPad IPA
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      CONFIGURATION: debug
+      TRIPLE: arm64-apple-ios16.0
+      XTOOL_COMPILER_WORK: ${{ runner.temp }}/xtool-compiler-engine
+      DARWIN_SDK_ROOT: ${{ runner.temp }}/darwin-sdk-root
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Select Xcode 26.5 and verify toolchain
+        shell: bash
+        run: |
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version | grep -q 'Swift version 6.3.2'
+
+      - name: Install GNU utilities required by the runtime script
+        shell: bash
+        run: |
+          brew install coreutils gnu-tar
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gnu-tar)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Prepare Xcode SDK layout
+        shell: bash
+        run: |
+          mkdir -p "$DARWIN_SDK_ROOT"
+          ln -s "$DEVELOPER_DIR" "$DARWIN_SDK_ROOT/Developer"
+
+      - name: Adapt one-shot script to the installed Xcode SDK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("scripts/build-xtool-mobile-one-shot.sh").read_text()
+          old = '--swift-sdk "$TRIPLE"'
+          new = '--triple "$TRIPLE" --sdk "$(xcrun --sdk iphoneos --show-sdk-path)"'
+          if source.count(old) != 1:
+              raise SystemExit("Expected one Swift SDK build command to adapt; found a different script revision")
+          Path("scripts/build-xtool-mobile-ci.sh").write_text(source.replace(old, new, 1))
+          PY
+
+      - name: Build and package unsigned IPA
+        shell: bash
+        run: |
+          bash scripts/build-xtool-mobile-ci.sh
+          test -s .build/XToolMobileApp-unsigned.ipa
+          unzip -t .build/XToolMobileApp-unsigned.ipa
+
+      - name: Upload IPA and build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: XToolMobileApp-unsigned-ipa
+          path: |
+            .build/XToolMobileApp-unsigned.ipa
+            .build/xtool-mobile-one-shot.log
+          if-no-files-found: warn
+          retention-days: 7
